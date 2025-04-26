@@ -9,7 +9,7 @@
     "/api/interview/start": {
       "post": {
         "summary": "Start Interview",
-        "description": "Start a new interview session.\n\nArgs:\n    config: Interview configuration\n    db: Database session\n    \nReturns:\n    Information about the created session",
+        "description": "Start a new interview session.\nCreates InterviewSession, persists it, initializes SessionManager, gets first message.",
         "operationId": "start_interview_api_interview_start_post",
         "requestBody": {
           "content": {
@@ -27,7 +27,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionInfo"
+                  "$ref": "#/components/schemas/SessionStartResponse"
                 }
               }
             }
@@ -48,16 +48,15 @@
     "/api/interview/send": {
       "post": {
         "summary": "Send Message",
-        "description": "Send a message to the interview agent.\n\nArgs:\n    message: The user's message\n    background_tasks: FastAPI background tasks\n    db: Database session\n    orchestrator: Orchestrator instance\n    \nReturns:\n    Agent response",
+        "description": "Send a message to an ongoing interview session.",
         "operationId": "send_message_api_interview_send_post",
         "parameters": [
           {
             "required": true,
             "schema": {
-              "title": "Session Id",
-              "type": "string"
+              "title": "Message Body"
             },
-            "name": "session_id",
+            "name": "message_body",
             "in": "query"
           }
         ],
@@ -98,7 +97,7 @@
     "/api/interview/end": {
       "post": {
         "summary": "End Interview",
-        "description": "End an interview session.\n\nArgs:\n    message: The user's message (session_id required)\n    background_tasks: FastAPI background tasks\n    db: Database session\n    orchestrator: Orchestrator instance\n    \nReturns:\n    End confirmation and summary",
+        "description": "End an interview session and get final summaries.",
         "operationId": "end_interview_api_interview_end_post",
         "parameters": [
           {
@@ -111,24 +110,13 @@
             "in": "query"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserMessage"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response End Interview Api Interview End Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionEndResponse"
                 }
               }
             }
@@ -146,19 +134,19 @@
         }
       }
     },
-    "/api/interview/sessions": {
+    "/api/interview/history": {
       "get": {
-        "summary": "List Sessions",
-        "description": "List active interview sessions.\n\nArgs:\n    user_id: Filter by user ID\n    \nReturns:\n    List of active sessions",
-        "operationId": "list_sessions_api_interview_sessions_get",
+        "summary": "Get Conversation History",
+        "description": "Get the conversation history for a session.",
+        "operationId": "get_conversation_history_api_interview_history_get",
         "parameters": [
           {
-            "required": false,
+            "required": true,
             "schema": {
-              "title": "User Id",
+              "title": "Session Id",
               "type": "string"
             },
-            "name": "user_id",
+            "name": "session_id",
             "in": "query"
           }
         ],
@@ -168,10 +156,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Sessions Api Interview Sessions Get",
+                  "title": "Response Get Conversation History Api Interview History Get",
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SessionInfo"
+                    "$ref": "#/components/schemas/AgentResponse"
                   }
                 }
               }
@@ -190,51 +178,11 @@
         }
       }
     },
-    "/api/interview/info": {
+    "/api/interview/stats": {
       "get": {
-        "summary": "Get Session Info",
-        "description": "Get information about an interview session.\n\nArgs:\n    session_id: The session identifier\n    \nReturns:\n    Session information",
-        "operationId": "get_session_info_api_interview_info_get",
-        "parameters": [
-          {
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            },
-            "name": "session_id",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionInfo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/interview/metrics": {
-      "get": {
-        "summary": "Get Session Metrics",
-        "description": "Get metrics for an interview session.\n\nArgs:\n    session_id: The session identifier\n    orchestrator: Orchestrator instance\n    \nReturns:\n    Session metrics",
-        "operationId": "get_session_metrics_api_interview_metrics_get",
+        "summary": "Get Session Stats",
+        "description": "Get performance statistics for a session.",
+        "operationId": "get_session_stats_api_interview_stats_get",
         "parameters": [
           {
             "required": true,
@@ -270,139 +218,11 @@
         }
       }
     },
-    "/api/interview/history": {
-      "get": {
-        "summary": "Get Conversation History",
-        "description": "Get the conversation history for a session.\n\nArgs:\n    session_id: The session identifier\n    orchestrator: Orchestrator instance\n    \nReturns:\n    List of conversation messages",
-        "operationId": "get_conversation_history_api_interview_history_get",
-        "parameters": [
-          {
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            },
-            "name": "session_id",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Get Conversation History Api Interview History Get",
-                  "type": "array",
-                  "items": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/interview/skill-assessment": {
-      "post": {
-        "summary": "Start Skill Assessment",
-        "description": "Start a skill assessment session or switch existing session to skill assessment mode.\n\nArgs:\n    message: User message with session ID\n    background_tasks: FastAPI background tasks\n    db: Database session\n    \nReturns:\n    Skill assessment initialization confirmation",
-        "operationId": "start_skill_assessment_api_interview_skill_assessment_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserMessage"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Start Skill Assessment Api Interview Skill Assessment Post",
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/interview/skills": {
-      "get": {
-        "summary": "Get Skills",
-        "description": "Get skills assessed in an interview session.\n\nArgs:\n    session_id: The session identifier\n    db: Database session\n    \nReturns:\n    List of skill assessments",
-        "operationId": "get_skills_api_interview_skills_get",
-        "parameters": [
-          {
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            },
-            "name": "session_id",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Get Skills Api Interview Skills Get",
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SkillAssessment"
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/interview/skill-profile": {
       "get": {
-        "summary": "Get Skill Profile",
-        "description": "Get a comprehensive skill profile for an interview session.\n\nArgs:\n    session_id: The session identifier\n    orchestrator: Orchestrator instance\n    db: Database session\n    \nReturns:\n    Comprehensive skill profile",
-        "operationId": "get_skill_profile_api_interview_skill_profile_get",
+        "summary": "Get Skill Profile Endpoint",
+        "description": "Get the generated skill profile for a session (usually after ending).",
+        "operationId": "get_skill_profile_endpoint_api_interview_skill_profile_get",
         "parameters": [
           {
             "required": true,
@@ -440,9 +260,9 @@
     },
     "/api/interview/skill-resources": {
       "get": {
-        "summary": "Get Skill Resources",
-        "description": "Get resources for improving a specific skill.\n\nArgs:\n    skill_name: The skill to get resources for\n    session_id: The session identifier\n    proficiency_level: Optional proficiency level (beginner, intermediate, advanced, expert)\n    orchestrator: Orchestrator instance\n    db: Database session\n    \nReturns:\n    List of skill resources",
-        "operationId": "get_skill_resources_api_interview_skill_resources_get",
+        "summary": "Get Skill Resources Endpoint",
+        "description": "Get suggested resources for improving a specific skill.",
+        "operationId": "get_skill_resources_endpoint_api_interview_skill_resources_get",
         "parameters": [
           {
             "required": true,
@@ -461,15 +281,6 @@
             },
             "name": "session_id",
             "in": "query"
-          },
-          {
-            "required": false,
-            "schema": {
-              "title": "Proficiency Level",
-              "type": "string"
-            },
-            "name": "proficiency_level",
-            "in": "query"
           }
         ],
         "responses": {
@@ -478,7 +289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Skill Resources Api Interview Skill Resources Get",
+                  "title": "Response Get Skill Resources Endpoint Api Interview Skill Resources Get",
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/SkillResource"
@@ -1468,37 +1279,44 @@
       "AgentResponse": {
         "title": "AgentResponse",
         "required": [
-          "response",
-          "session_id",
-          "agent",
+          "role",
+          "content",
           "timestamp"
         ],
         "type": "object",
         "properties": {
-          "response": {
-            "title": "Response",
-            "type": "string",
-            "description": "The agent's response text"
-          },
-          "session_id": {
-            "title": "Session Id",
-            "type": "string",
-            "description": "Session identifier"
+          "role": {
+            "title": "Role",
+            "type": "string"
           },
           "agent": {
             "title": "Agent",
-            "type": "string",
-            "description": "Agent that provided the response"
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "response_type": {
+            "title": "Response Type",
+            "type": "string"
           },
           "timestamp": {
             "title": "Timestamp",
-            "type": "string",
-            "description": "ISO timestamp of the response"
+            "type": "string"
+          },
+          "processing_time": {
+            "title": "Processing Time",
+            "type": "number"
           },
           "metadata": {
             "title": "Metadata",
-            "type": "object",
-            "description": "Additional response metadata"
+            "type": "object"
+          },
+          "is_error": {
+            "title": "Is Error",
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "Model for agent responses."
@@ -1618,20 +1436,35 @@
           "job_description": {
             "title": "Job Description",
             "type": "string",
-            "description": "Detailed job description",
-            "default": ""
+            "description": "Detailed job description"
+          },
+          "resume_content": {
+            "title": "Resume Content",
+            "type": "string",
+            "description": "Content of the user's resume"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string",
+            "description": "Company name"
           },
           "interview_style": {
             "title": "Interview Style",
             "type": "string",
             "description": "Style of interview (FORMAL, CASUAL, AGGRESSIVE, TECHNICAL)",
-            "default": "FORMAL"
+            "default": "formal"
           },
-          "mode": {
-            "title": "Mode",
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer",
+            "description": "Target number of questions",
+            "default": 5
+          },
+          "difficulty_level": {
+            "title": "Difficulty Level",
             "type": "string",
-            "description": "Operating mode for the orchestrator",
-            "default": "interview"
+            "description": "Difficulty level",
+            "default": "medium"
           },
           "user_id": {
             "title": "User Id",
@@ -1759,197 +1592,123 @@
         },
         "description": "Model for resource feedback."
       },
-      "SessionInfo": {
-        "title": "SessionInfo",
+      "SessionEndResponse": {
+        "title": "SessionEndResponse",
         "required": [
-          "session_id",
-          "job_role",
-          "interview_style",
-          "mode",
-          "created_at",
-          "active_agent"
+          "status",
+          "session_id"
         ],
         "type": "object",
         "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
           "session_id": {
             "title": "Session Id",
-            "type": "string",
-            "description": "Session identifier"
+            "type": "string"
           },
-          "job_role": {
-            "title": "Job Role",
-            "type": "string",
-            "description": "Target job role for the interview"
+          "coaching_summary": {
+            "title": "Coaching Summary",
+            "type": "object"
           },
-          "interview_style": {
-            "title": "Interview Style",
-            "type": "string",
-            "description": "Style of the interview"
-          },
-          "mode": {
-            "title": "Mode",
-            "type": "string",
-            "description": "Current orchestrator mode"
-          },
-          "created_at": {
-            "title": "Created At",
-            "type": "string",
-            "description": "ISO timestamp of when the session was created"
-          },
-          "active_agent": {
-            "title": "Active Agent",
-            "type": "string",
-            "description": "Currently active agent"
+          "skill_profile": {
+            "title": "Skill Profile",
+            "type": "object"
           }
-        },
-        "description": "Model for session information."
+        }
       },
       "SessionMetrics": {
         "title": "SessionMetrics",
         "required": [
+          "session_id",
           "total_messages",
-          "user_message_count",
-          "assistant_message_count",
-          "average_user_message_length",
-          "average_assistant_message_length"
+          "user_messages",
+          "assistant_messages",
+          "system_messages",
+          "total_response_time_seconds",
+          "average_response_time_seconds",
+          "total_api_calls",
+          "total_tokens_used"
         ],
         "type": "object",
         "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
           "total_messages": {
             "title": "Total Messages",
-            "type": "integer",
-            "description": "Total messages in conversation"
+            "type": "integer"
           },
-          "user_message_count": {
-            "title": "User Message Count",
-            "type": "integer",
-            "description": "Number of user messages"
+          "user_messages": {
+            "title": "User Messages",
+            "type": "integer"
           },
-          "assistant_message_count": {
-            "title": "Assistant Message Count",
-            "type": "integer",
-            "description": "Number of assistant messages"
+          "assistant_messages": {
+            "title": "Assistant Messages",
+            "type": "integer"
           },
-          "average_user_message_length": {
-            "title": "Average User Message Length",
-            "type": "number",
-            "description": "Average length of user messages"
+          "system_messages": {
+            "title": "System Messages",
+            "type": "integer"
           },
-          "average_assistant_message_length": {
-            "title": "Average Assistant Message Length",
-            "type": "number",
-            "description": "Average length of assistant messages"
+          "total_response_time_seconds": {
+            "title": "Total Response Time Seconds",
+            "type": "number"
           },
           "average_response_time_seconds": {
             "title": "Average Response Time Seconds",
-            "type": "number",
-            "description": "Average time between messages in seconds"
+            "type": "number"
           },
-          "conversation_duration_seconds": {
-            "title": "Conversation Duration Seconds",
-            "type": "number",
-            "description": "Total conversation duration in seconds"
+          "total_api_calls": {
+            "title": "Total Api Calls",
+            "type": "integer"
+          },
+          "total_tokens_used": {
+            "title": "Total Tokens Used",
+            "type": "integer"
           }
         },
         "description": "Model for session metrics."
       },
-      "SkillAssessment": {
-        "title": "SkillAssessment",
+      "SessionStartResponse": {
+        "title": "SessionStartResponse",
         "required": [
-          "skill_name",
-          "category",
-          "proficiency",
-          "feedback"
-        ],
-        "type": "object",
-        "properties": {
-          "skill_name": {
-            "title": "Skill Name",
-            "type": "string",
-            "description": "Name of the assessed skill"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string",
-            "description": "Skill category (technical, soft, etc.)"
-          },
-          "proficiency": {
-            "title": "Proficiency",
-            "type": "integer",
-            "description": "Proficiency level (1-5)"
-          },
-          "feedback": {
-            "title": "Feedback",
-            "type": "string",
-            "description": "Assessment feedback"
-          },
-          "resources": {
-            "title": "Resources",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SkillResource"
-            },
-            "description": "Recommended resources"
-          }
-        },
-        "description": "Model for skill assessment data."
-      },
-      "SkillProfile": {
-        "title": "SkillProfile",
-        "required": [
-          "session_id",
-          "job_role",
-          "skills",
-          "strengths",
-          "improvement_areas",
-          "overall_match",
-          "created_at"
+          "session_id"
         ],
         "type": "object",
         "properties": {
           "session_id": {
             "title": "Session Id",
             "type": "string",
-            "description": "Session identifier"
+            "description": "The unique ID for the new session"
           },
+          "initial_message": {
+            "title": "Initial Message",
+            "type": "object",
+            "description": "The initial message from the interviewer"
+          }
+        }
+      },
+      "SkillProfile": {
+        "title": "SkillProfile",
+        "required": [
+          "job_role",
+          "assessed_skills"
+        ],
+        "type": "object",
+        "properties": {
           "job_role": {
             "title": "Job Role",
-            "type": "string",
-            "description": "Target job role"
+            "type": "string"
           },
-          "skills": {
-            "title": "Skills",
+          "assessed_skills": {
+            "title": "Assessed Skills",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillAssessment"
-            },
-            "description": "Assessed skills"
-          },
-          "strengths": {
-            "title": "Strengths",
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Identified strengths"
-          },
-          "improvement_areas": {
-            "title": "Improvement Areas",
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Areas for improvement"
-          },
-          "overall_match": {
-            "title": "Overall Match",
-            "type": "integer",
-            "description": "Overall job match score (0-100)"
-          },
-          "created_at": {
-            "title": "Created At",
-            "type": "string",
-            "description": "ISO timestamp of creation"
+              "type": "object"
+            }
           }
         },
         "description": "Model for a user's complete skill profile."
@@ -1958,37 +1717,29 @@
         "title": "SkillResource",
         "required": [
           "title",
-          "url",
-          "description",
-          "resource_type",
-          "relevance_score"
+          "url"
         ],
         "type": "object",
         "properties": {
           "title": {
             "title": "Title",
-            "type": "string",
-            "description": "Resource title"
+            "type": "string"
           },
           "url": {
             "title": "Url",
-            "type": "string",
-            "description": "Resource URL"
+            "type": "string"
           },
           "description": {
             "title": "Description",
-            "type": "string",
-            "description": "Resource description"
+            "type": "string"
           },
-          "resource_type": {
-            "title": "Resource Type",
-            "type": "string",
-            "description": "Type of resource (article, course, video, etc.)"
+          "type": {
+            "title": "Type",
+            "type": "string"
           },
           "relevance_score": {
             "title": "Relevance Score",
-            "type": "integer",
-            "description": "Relevance score (1-5)"
+            "type": "number"
           }
         },
         "description": "Model for skill improvement resources."
@@ -2325,7 +2076,8 @@
       "UserMessage": {
         "title": "UserMessage",
         "required": [
-          "message"
+          "message",
+          "session_id"
         ],
         "type": "object",
         "properties": {
